@@ -3,15 +3,14 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 
-// The notification centre: one glass card, a third of the way up the screen.
+// The notification centre: no panel, just the cards. Each notification is a glass
+// card of its own, hung off a thin ruler against the right edge. The card the
+// cursor is on is the widest and opens; the others narrow and fade with their
+// distance from it, like the magnifier in the bar's ruler.
 //
-//   do not disturb, grouping, clear all, keys             what is going on
-//   tabs: All / New / Urgent / Snoozed
-//   ---------------------------------------------------------------------
-//   the log, by app (a row per notification)  |  the selected one, in full
-//                                             |  and what can be done with it
-//   ---------------------------------------------------------------------
-//   search                                      what the keys do
+//   chips           what is new, the tabs, search, do not disturb, clear all
+//   the cards       newest first, by day
+//   keys            what the keys do
 //
 // All state lives in NotificationServer.qml. This file is only what is on
 // screen: the tab, the search, which row the cursor is on, which are ticked, and
@@ -27,7 +26,8 @@ PanelWindow {
     property int lastIndex: 0
     property var ticked: ({})
     property bool showHelp: false
-    property bool groupByApp: true
+    property bool groupByApp: false
+    property bool searching: false
     property bool clearArmed: false
     property string tip: ""
     property string note: ""
@@ -35,6 +35,8 @@ PanelWindow {
     property real reveal: 0
     property var targetScreen: Focus.screen
 
+    // "New" is the big count at the top (click it, or Tab through); the tab row
+    // shows the other three
     readonly property var tabs: [
         {
             "id": "all",
@@ -53,23 +55,19 @@ PanelWindow {
             "label": "Snoozed"
         }
     ]
+    readonly property var shownTabs: tabs.filter(t => t.id !== "fresh")
 
     // ---- Layout -------------------------------------------------------------
     readonly property real screenW: targetScreen ? targetScreen.width : 1920
     readonly property real screenH: targetScreen ? targetScreen.height : 1080
-    readonly property int cardW: Math.round(Math.min(860, screenW - 32))
-    readonly property int pad: Style.cardPad
-    readonly property int innerW: cardW - pad * 2
-    readonly property int gap: Style.spaceMd
-    readonly property bool previewOn: cardW >= 680
-    readonly property int listW: previewOn ? Math.floor((innerW - 14) * 0.46) : innerW
-    readonly property int previewW: innerW - listW - 14
-    readonly property int topH: Style.buttonCompact + 6
-    readonly property int barH: Style.buttonCompact
-    readonly property int footH: Style.fieldHeight
-    readonly property int maxCardH: Math.round(screenH) - Style.panelTop - 48
-    readonly property int maxBody: Math.max(200, maxCardH - pad * 2 - topH - barH - 1 - footH - gap * 4)
-    readonly property int bodyH: Math.min(420, maxBody)
+    // The column the cards and the rail sit in, against the right edge
+    readonly property int cardW: Math.round(Math.min(470, screenW - 32))
+    readonly property int edge: Style.barGap + 2
+    readonly property int railTop: Style.barGap + Style.barHeight + Style.barGap
+    readonly property int chipsH: 36
+    readonly property int footH: 34
+    readonly property int listTop: railTop + chipsH + 12
+    readonly property int colX: Math.round(screenW) - edge - cardW
 
     // ---- The list as shown --------------------------------------------------
     readonly property var counts: {
@@ -129,8 +127,31 @@ PanelWindow {
             items.sort((a, b) => b.s - a.s || a.i - b.i);
             return items.map(x => x.n);
         }
-        if (!groupByApp)
-            return items.map(x => x.n);
+        if (!groupByApp) {
+            // Newest first, each day under its own title (today's has none)
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
+            const days = [];
+            let last = -1;
+            for (const x of items) {
+                const d = new Date(x.n.time);
+                const ds = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+                if (ds !== last) {
+                    last = ds;
+                    if (ds !== today)
+                        days.push({
+                            "header": true,
+                            "day": true,
+                            "key": "d:" + ds,
+                            "appName": ds === yesterday ? "yesterday" : Qt.formatDate(new Date(ds), "ddd d MMM"),
+                            "count": 0
+                        });
+                }
+                days.push(x.n);
+            }
+            return days;
+        }
         // Apps ordered by their newest notification, each under its own title
         const order = [];
         const by = Object.create(null);
@@ -264,6 +285,10 @@ PanelWindow {
             "d": "Snooze 10 minutes"
         },
         {
+            "k": ["m"],
+            "d": "Snooze until 8:00"
+        },
+        {
             "k": ["Shift", "Z"],
             "d": "Snooze an hour"
         },
@@ -285,7 +310,7 @@ PanelWindow {
         },
         {
             "k": ["g"],
-            "d": "Group by app"
+            "d": "Group by app, or by day"
         },
         {
             "k": ["/"],
@@ -334,7 +359,13 @@ PanelWindow {
         clearArmed = false;
         query = "";
         searchField.text = "";
+        searching = false;
         keys.forceActiveFocus();
+    }
+
+    function openSearch() {
+        searching = true;
+        Qt.callLater(() => searchField.forceActiveFocus());
     }
 
     function say(text, isError) {
@@ -345,6 +376,8 @@ PanelWindow {
 
     function leaveInput() {
         keys.forceActiveFocus();
+        if (query === "")
+            searching = false;
     }
 
     // ---- The cursor ---------------------------------------------------------
@@ -551,7 +584,7 @@ PanelWindow {
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
         const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
         // One press, one thing: holding these does not repeat
-        const once = [Qt.Key_Delete, Qt.Key_Backspace, Qt.Key_X, Qt.Key_Return, Qt.Key_Enter, Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4, Qt.Key_C, Qt.Key_D, Qt.Key_Z, Qt.Key_Space, Qt.Key_Escape, Qt.Key_O, Qt.Key_G, Qt.Key_A];
+        const once = [Qt.Key_Delete, Qt.Key_Backspace, Qt.Key_X, Qt.Key_Return, Qt.Key_Enter, Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4, Qt.Key_C, Qt.Key_D, Qt.Key_Z, Qt.Key_Space, Qt.Key_Escape, Qt.Key_O, Qt.Key_G, Qt.Key_A, Qt.Key_M];
         if (event.isAutoRepeat && once.indexOf(k) >= 0) {
             event.accepted = true;
             return;
@@ -568,6 +601,7 @@ PanelWindow {
                 ticked = {};
             else if (query !== "") {
                 searchField.text = "";
+                searching = false;
             } else
                 close();
             return;
@@ -651,6 +685,9 @@ PanelWindow {
         case Qt.Key_Z:
             snoozeTargets(shift ? 60 : 10);
             return;
+        case Qt.Key_M:
+            snoozeMorning();
+            return;
         case Qt.Key_Space:
             if (cursorKey !== "")
                 toggleTick(cursorKey);
@@ -668,7 +705,7 @@ PanelWindow {
             groupByApp = !groupByApp;
             return;
         case Qt.Key_Slash:
-            searchField.forceActiveFocus();
+            openSearch();
             return;
         case Qt.Key_Question:
             showHelp = true;
@@ -760,550 +797,453 @@ PanelWindow {
         Keys.onPressed: event => panel.handleKey(event)
     }
 
-    // ---- The card -----------------------------------------------------------
+    // A soft shade down the right edge so the cards and the rail read over any window
     Rectangle {
-        id: card
+        x: panel.colX - 90
+        y: 0
+        width: panel.width - x
+        height: panel.height
+        opacity: panel.reveal
 
-        x: Math.round((panel.width - width) / 2)
-        y: Style.panelTop
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+
+            GradientStop {
+                position: 0
+                color: Qt.alpha(Colors.background, 0)
+            }
+            GradientStop {
+                position: 0.4
+                color: Qt.alpha(Colors.background, 0.55)
+            }
+            GradientStop {
+                position: 1
+                color: Qt.alpha(Colors.background, 0.78)
+            }
+        }
+    }
+
+    // ---- Header: the tabs as chips, and the switches ------------------------------
+    Item {
+        id: chips
+
+        x: panel.width - panel.edge - panel.cardW
+        y: panel.railTop
+        width: panel.cardW - 28
+        height: panel.chipsH
+        opacity: panel.reveal
+
+        Row {
+            id: chipRow
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            visible: !(panel.searching || panel.query !== "")
+
+            // One filter: click to go round all, new, urgent, snoozed
+            Rectangle {
+                id: filter
+
+                readonly property string label: panel.tab === "fresh" ? "new" : panel.tab
+                readonly property int n: panel.counts[panel.tab] || 0
+
+                height: 28
+                width: filterRow.width + 26
+                radius: 14
+                color: panel.tab === "all" ? (filterHover.hovered ? Style.hoverFill : Style.well) : Qt.alpha(panel.tab === "urgent" ? Colors.critical : Colors.accent, 0.18)
+                border.width: 1
+                border.color: panel.tab === "all" ? "transparent" : Qt.alpha(panel.tab === "urgent" ? Colors.critical : Colors.accent, 0.5)
+
+                Row {
+                    id: filterRow
+
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: panel.tab !== "all"
+                        text: String(filter.n)
+                        color: panel.tab === "urgent" ? Colors.critical : Colors.accent
+                        font.pixelSize: Style.fontBase
+                    }
+
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: panel.tab === "all" ? "all  \u00b7  " + panel.counts.all : filter.label
+                        color: panel.tab === "all" ? Colors.foreground : (panel.tab === "urgent" ? Colors.critical : Colors.accent)
+                        font.pixelSize: Style.fontMd
+                    }
+
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: panel.tab === "all" && panel.counts.fresh > 0
+                        text: panel.counts.fresh + " new"
+                        color: Colors.accent
+                        font.pixelSize: Style.fontMd
+                    }
+                }
+
+                HoverHandler {
+                    id: filterHover
+
+                    cursorShape: Qt.PointingHandCursor
+                }
+                TapHandler {
+                    onTapped: {
+                        const order = ["all", "fresh", "urgent", "snoozed"];
+                        panel.tab = order[(order.indexOf(panel.tab) + 1) % order.length];
+                        panel.leaveInput();
+                    }
+                }
+            }
+
+            IconButton {
+                glyph: Icons.search
+                tip: "Search ( / )"
+                onClicked: panel.openSearch()
+                onHoveredChanged: panel.tip = hovered ? tip : ""
+            }
+
+            IconButton {
+                glyph: NotificationServer.doNotDisturb ? Icons.bellOff : Icons.bell
+                on: NotificationServer.doNotDisturb
+                tip: "Do not disturb (d)  \u00b7  an hour (Shift+D)"
+                onClicked: NotificationServer.toggleDnd()
+                onHoveredChanged: panel.tip = hovered ? tip : ""
+            }
+
+            IconButton {
+                visible: NotificationServer.history.length > 0
+                glyph: Icons.trash
+                danger: true
+                on: panel.clearArmed
+                tip: panel.clearArmed ? "Press again to clear everything" : "Clear everything"
+                onClicked: panel.clearPressed()
+                onHoveredChanged: panel.tip = hovered ? tip : ""
+            }
+        }
+
+        SearchField {
+            id: searchField
+
+            visible: panel.searching || panel.query !== ""
+            anchors.fill: parent
+            placeholder: "Search  ( / )"
+            fontSize: Style.fontMd
+            badge: panel.query.trim() !== "" ? String(panel.entryRows.length) : ""
+            onTextChanged: panel.query = text
+            onAccepted: panel.leaveInput()
+            Keys.onEscapePressed: {
+                if (text !== "")
+                    text = "";
+                panel.searching = false;
+                panel.leaveInput();
+            }
+            Keys.onDownPressed: {
+                panel.moveCursor(1);
+                panel.leaveInput();
+            }
+            Keys.onUpPressed: {
+                panel.moveCursor(-1);
+                panel.leaveInput();
+            }
+        }
+    }
+
+    // ---- The rail ---------------------------------------------------------------
+    Rectangle {
+        x: panel.colX + panel.cardW - 13 - 0.5 + (1 - panel.reveal) * 40
+        y: panel.railTop
+        width: 1
+        height: panel.height - panel.railTop - panel.edge
+        opacity: panel.reveal
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: "transparent"
+            }
+            GradientStop {
+                position: 0.1
+                color: Qt.alpha(Colors.foreground, 0.14)
+            }
+            GradientStop {
+                position: 0.9
+                color: Qt.alpha(Colors.foreground, 0.14)
+            }
+            GradientStop {
+                position: 1
+                color: "transparent"
+            }
+        }
+    }
+
+    // ---- The cards, or the keys ---------------------------------------------------
+    Item {
+        id: listArea
+
+        x: panel.colX + (1 - panel.reveal) * 40
+        y: panel.listTop
         width: panel.cardW
-        height: Math.min(col.implicitHeight + panel.pad * 2, panel.maxCardH)
-        radius: Style.radiusXl
+        height: panel.height - panel.listTop - panel.footH - panel.edge
+        opacity: panel.reveal
+        visible: !panel.showHelp
+
+        ListView {
+            id: list
+
+            anchors.fill: parent
+            visible: count > 0
+            clip: true
+            spacing: 0
+            boundsBehavior: Flickable.StopAtBounds
+            cacheBuffer: 300
+            currentIndex: panel.cursorIndex
+            onCurrentIndexChanged: if (currentIndex >= 0)
+                positionViewAtIndex(currentIndex, ListView.Contain)
+
+            model: ScriptModel {
+                values: panel.shownRows
+                objectProp: "key"
+            }
+
+            // A dismissed row fades and its neighbours close the gap
+            remove: Transition {
+                ParallelAnimation {
+                    NumberAnimation {
+                        property: "opacity"
+                        to: 0
+                        duration: Style.baseMs
+                    }
+                    NumberAnimation {
+                        property: "scale"
+                        to: 0.92
+                        duration: Style.baseMs
+                    }
+                }
+            }
+
+            displaced: Transition {
+                NumberAnimation {
+                    properties: "y"
+                    duration: Style.moveMs
+                    easing.type: Style.easeMove
+                }
+            }
+
+            delegate: NotificationRow {
+                width: list.width
+                dist: panel.cursorIndex < 0 ? 1 : Math.abs(index - panel.cursorIndex)
+                current: modelData.key === panel.cursorKey
+                ticked: panel.ticked[modelData.key] === true
+                nowMs: clock.date.getTime()
+                actions: current ? panel.curActions : []
+                onClicked: ctrl => panel.rowClicked(modelData.key, ctrl)
+                onActionClicked: id => panel.runAction(id)
+                onCopyClicked: panel.copyEntry(modelData, false)
+                onCopyTextClicked: panel.copyEntry(modelData, true)
+                onLinkClicked: panel.openLink(modelData)
+                onSnoozeClicked: {
+                    if (modelData.snoozeUntil > 0)
+                        NotificationServer.unsnooze([modelData]);
+                    else
+                        NotificationServer.snooze([modelData], 10);
+                }
+                onDismissClicked: NotificationServer.dismissEntries([modelData])
+                onGroupClearClicked: NotificationServer.clearApp(modelData.appName)
+                onTipped: text => panel.tip = text
+                // The open row grows: keep all of it in view
+                onHeightChanged: if (current && list.moving === false)
+                    list.positionViewAtIndex(index, ListView.Contain)
+            }
+        }
+
+        // The log fades out at the foot
+        Rectangle {
+            visible: list.visible
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 40
+
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Qt.alpha(Colors.background, 0)
+                }
+                GradientStop {
+                    position: 1
+                    color: Style.card
+                }
+            }
+        }
+
+        // Nothing to show
+        Column {
+            visible: list.count === 0
+            anchors.centerIn: parent
+            spacing: 10
+
+            Txt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: panel.query.trim() !== "" ? Icons.search : (NotificationServer.doNotDisturb ? Icons.bellOff : Icons.bell)
+                color: NotificationServer.doNotDisturb ? Colors.accent : Colors.muted
+                opacity: NotificationServer.doNotDisturb ? 1 : 0.6
+                font.pixelSize: 26
+            }
+
+            Txt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: panel.query.trim() !== "" ? "Nothing matches" : (panel.tab === "snoozed" ? "Nothing snoozed" : (panel.tab === "urgent" ? "Nothing urgent" : (panel.tab === "fresh" ? "Nothing new" : "Nothing to see")))
+                color: Colors.foreground
+                opacity: 0.85
+                font.pixelSize: Style.fontBase
+            }
+
+            Txt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: panel.query.trim() === "" && panel.tab === "all"
+                text: panel.dndText
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                width: Math.min(implicitWidth, 260)
+                color: Colors.muted
+                font.pixelSize: Style.fontSm
+            }
+
+            TextButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: NotificationServer.doNotDisturb && panel.query.trim() === "" && panel.tab === "all"
+                compact: true
+                primary: true
+                text: "turn do not disturb off"
+                onClicked: NotificationServer.toggleDnd()
+            }
+        }
+    }
+
+    Rectangle {
+        visible: panel.showHelp
+        x: panel.colX + (1 - panel.reveal) * 40
+        y: panel.listTop
+        width: panel.cardW - 38
+        height: Math.min(helpGrid.height + 32, panel.height - panel.listTop - panel.footH - panel.edge)
+        radius: Style.radiusXl + 2
         color: Style.card
         border.width: 1
         border.color: Style.outline
         opacity: panel.reveal
-        scale: 0.97 + 0.03 * panel.reveal
-        transformOrigin: Item.Top
 
         EdgeLight {}
 
-        // A click on the gaps between things stays on the card (and takes the keys
-        // back from the search) instead of falling through to the dim, which would
-        // close the panel
-        MouseArea {
-            anchors.fill: parent
-            onClicked: panel.leaveInput()
-        }
+        Grid {
+            id: helpGrid
 
-        Column {
-            id: col
+            anchors.centerIn: parent
+            columns: 2
+            columnSpacing: 20
+            rowSpacing: 7
+            flow: Grid.TopToBottom
+            rows: Math.ceil(panel.keyHelp.length / 2)
 
-            x: panel.pad
-            y: panel.pad
-            width: panel.innerW
-            spacing: panel.gap
+            Repeater {
+                model: panel.keyHelp
 
-            // ---- What is going on, and the switches -----------------------------
-            Item {
-                width: parent.width
-                height: panel.topH
+                delegate: Item {
+                    required property var modelData
 
-                Txt {
-                    anchors.left: parent.left
-                    anchors.right: tools.left
-                    anchors.rightMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: {
-                        const u = NotificationServer.doNotDisturb ? (NotificationServer.dndUntil > 0 ? "Silent until " + Qt.formatTime(new Date(NotificationServer.dndUntil), "HH:mm") : "Silent") : "";
-                        const n = panel.counts.all + (panel.counts.all === 1 ? " notification" : " notifications");
-                        return u !== "" ? n + "  \u00b7  " + u : n;
-                    }
-                    color: NotificationServer.doNotDisturb ? Colors.accent : Colors.foreground
-                    font.pixelSize: Style.fontLg
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
+                    width: (panel.cardW - 38 - 32 - 20) / 2
+                    height: 22
 
-                Row {
-                    id: tools
+                    Row {
+                        spacing: 3
+                        width: 70
 
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
+                        Repeater {
+                            model: modelData.k
 
-                    IconButton {
-                        glyph: NotificationServer.doNotDisturb ? Icons.bellOff : Icons.bell
-                        on: NotificationServer.doNotDisturb
-                        tip: NotificationServer.doNotDisturb ? "Do not disturb is on, click to end" : "Do not disturb (Shift+D: an hour)"
-                        onClicked: NotificationServer.toggleDnd()
-                        onHoveredChanged: panel.tip = hovered ? tip : ""
-                    }
+                            delegate: KeyCap {
+                                required property string modelData
 
-                    IconButton {
-                        glyph: Icons.group
-                        on: panel.groupByApp
-                        tip: panel.groupByApp ? "Grouped by app" : "In order of arrival"
-                        onClicked: panel.groupByApp = !panel.groupByApp
-                        onHoveredChanged: panel.tip = hovered ? tip : ""
-                    }
-
-                    IconButton {
-                        glyph: Icons.trash
-                        danger: panel.clearArmed
-                        on: panel.clearArmed
-                        tip: "Clear everything"
-                        onClicked: panel.clearPressed()
-                        onHoveredChanged: panel.tip = hovered ? tip : ""
-                    }
-
-                    IconButton {
-                        glyph: "?"
-                        on: panel.showHelp
-                        tip: "Keys (?)"
-                        onClicked: panel.showHelp = !panel.showHelp
-                        onHoveredChanged: panel.tip = hovered ? tip : ""
-                    }
-                }
-            }
-
-            // ---- Tabs ---------------------------------------------------------
-            Item {
-                width: parent.width
-                height: panel.barH
-
-                Row {
-                    id: tabRow
-
-                    spacing: 4
-
-                    Repeater {
-                        model: panel.tabs
-
-                        delegate: TextButton {
-                            required property var modelData
-                            readonly property int n: panel.counts[modelData.id] || 0
-
-                            compact: true
-                            raised: panel.tab === modelData.id
-                            primary: panel.tab === modelData.id
-                            text: modelData.label + (n > 0 && modelData.id !== "all" ? "  " + n : "")
-                            onClicked: {
-                                panel.tab = modelData.id;
-                                panel.leaveInput();
+                                label: modelData
                             }
                         }
                     }
-                }
-
-                Txt {
-                    anchors.left: tabRow.right
-                    anchors.leftMargin: 14
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    horizontalAlignment: Text.AlignRight
-                    text: panel.tip !== "" ? panel.tip : (panel.tickedCount > 0 ? panel.tickedCount + " ticked" : "")
-                    color: Colors.muted
-                    font.pixelSize: Style.fontSm
-                    elide: Text.ElideRight
-                }
-            }
-
-            Rule {
-                width: parent.width
-            }
-
-            // ---- The body: the log, the notification, the keys -----------------
-            Item {
-                id: body
-
-                width: parent.width
-                height: panel.bodyH
-
-                // The log
-                Item {
-                    id: listArea
-
-                    width: panel.listW
-                    height: parent.height
-                    visible: !panel.showHelp
-
-                    ListView {
-                        id: list
-
-                        anchors.fill: parent
-                        anchors.rightMargin: 6
-                        visible: count > 0
-                        clip: true
-                        spacing: 2
-                        boundsBehavior: Flickable.StopAtBounds
-                        cacheBuffer: 300
-                        currentIndex: panel.cursorIndex
-                        onCurrentIndexChanged: if (currentIndex >= 0)
-                            positionViewAtIndex(currentIndex, ListView.Contain)
-
-                        model: ScriptModel {
-                            values: panel.shownRows
-                            objectProp: "key"
-                        }
-
-                        // A dismissed row fades and its neighbours close the gap
-                        remove: Transition {
-                            ParallelAnimation {
-                                NumberAnimation {
-                                    property: "opacity"
-                                    to: 0
-                                    duration: Style.baseMs
-                                }
-                                NumberAnimation {
-                                    property: "scale"
-                                    to: 0.92
-                                    duration: Style.baseMs
-                                }
-                            }
-                        }
-
-                        displaced: Transition {
-                            NumberAnimation {
-                                properties: "y"
-                                duration: Style.moveMs
-                                easing.type: Style.easeMove
-                            }
-                        }
-
-                        delegate: NotificationRow {
-                            width: list.width
-                            current: modelData.key === panel.cursorKey
-                            ticked: panel.ticked[modelData.key] === true
-                            nowMs: clock.date.getTime()
-                            onClicked: ctrl => panel.rowClicked(modelData.key, ctrl)
-                            onCopyClicked: panel.copyEntry(modelData, false)
-                            onSnoozeClicked: {
-                                if (modelData.snoozeUntil > 0)
-                                    NotificationServer.unsnooze([modelData]);
-                                else
-                                    NotificationServer.snooze([modelData], 10);
-                            }
-                            onDismissClicked: NotificationServer.dismissEntries([modelData])
-                            onGroupClearClicked: NotificationServer.clearApp(modelData.appName)
-                            onTipped: text => panel.tip = text
-                        }
-                    }
-
-                    // A slim scroll indicator
-                    Rectangle {
-                        visible: list.visible && list.visibleArea.heightRatio < 0.999
-                        x: parent.width - 3
-                        y: list.visibleArea.yPosition * parent.height
-                        width: 3
-                        height: Math.max(20, list.visibleArea.heightRatio * parent.height)
-                        radius: 1.5
-                        color: Style.strongFill
-                    }
-
-                    // Nothing to show
-                    Column {
-                        visible: list.count === 0
-                        anchors.centerIn: parent
-                        spacing: 10
-
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: 52
-                            height: 52
-                            radius: 26
-                            color: Style.well
-                            border.width: 1
-                            border.color: NotificationServer.doNotDisturb ? Qt.alpha(Colors.accent, 0.8) : Style.outline
-
-                            Txt {
-                                anchors.centerIn: parent
-                                text: panel.query.trim() !== "" ? Icons.search : (NotificationServer.doNotDisturb ? Icons.bellOff : Icons.bell)
-                                color: NotificationServer.doNotDisturb ? Colors.accent : Colors.muted
-                                font.pixelSize: 20
-                            }
-                        }
-
-                        Txt {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: panel.query.trim() !== "" ? "Nothing matches" : (panel.tab === "snoozed" ? "Nothing snoozed" : (panel.tab === "urgent" ? "Nothing urgent" : (panel.tab === "fresh" ? "Nothing new" : "All caught up")))
-                            color: Colors.foreground
-                            font.pixelSize: Style.fontLg
-                            font.bold: true
-                        }
-
-                        Txt {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            visible: panel.query.trim() === "" && panel.tab === "all"
-                            text: panel.dndText
-                            color: Colors.muted
-                            font.pixelSize: Style.fontMd
-                        }
-                    }
-                }
-
-                // The selected notification, in full
-                Rectangle {
-                    id: pane
-
-                    x: panel.listW + 14
-                    width: panel.previewW
-                    height: parent.height
-                    visible: panel.previewOn && !panel.showHelp
-                    radius: Style.radiusLg
-                    color: Style.well
-                    border.width: 1
-                    border.color: panel.curCritical ? Qt.alpha(Colors.critical, 0.5) : Style.outline
 
                     Txt {
-                        id: paneMeta
-
-                        x: 14
-                        y: 12
-                        width: parent.width - 28
-                        text: panel.curMeta
-                        color: panel.curCritical ? Colors.critical : Colors.muted
+                        x: 74
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 74
+                        text: modelData.d
+                        color: Colors.foreground
+                        opacity: 0.8
                         font.pixelSize: Style.fontSm
                         elide: Text.ElideRight
                     }
-
-                    // What it says
-                    Flickable {
-                        id: textFlick
-
-                        x: 14
-                        y: 34
-                        width: parent.width - 28
-                        height: parent.height - 34 - actions.height - 24
-                        visible: panel.cur !== null
-                        clip: true
-                        contentHeight: textCol.height
-                        boundsBehavior: Flickable.StopAtBounds
-                        flickableDirection: Flickable.VerticalFlick
-
-                        Connections {
-                            target: panel
-
-                            function onCursorKeyChanged() {
-                                textFlick.contentY = 0;
-                            }
-                        }
-
-                        Column {
-                            id: textCol
-
-                            width: textFlick.width - 4
-                            spacing: 8
-
-                            Txt {
-                                width: parent.width
-                                text: panel.cur !== null ? (panel.cur.summary !== "" ? panel.cur.summary : panel.cur.appName) : ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                color: Colors.foreground
-                                font.pixelSize: Style.fontLg
-                                font.bold: true
-                            }
-
-                            Txt {
-                                width: parent.width
-                                visible: panel.cur !== null && panel.cur.body !== ""
-                                text: panel.cur !== null ? panel.cur.body : ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                color: Colors.foreground
-                                opacity: 0.85
-                                font.pixelSize: Style.fontBase
-                            }
-                        }
-                    }
-
-                    Txt {
-                        anchors.centerIn: parent
-                        visible: panel.cur === null
-                        text: "Nothing selected"
-                        color: Colors.muted
-                        font.pixelSize: Style.fontMd
-                    }
-
-                    // What can be done with it
-                    Flow {
-                        id: actions
-
-                        x: 14
-                        y: parent.height - height - 12
-                        width: parent.width - 28
-                        spacing: 6
-                        visible: panel.cur !== null
-
-                        // The app's own buttons
-                        Repeater {
-                            model: panel.curActions
-
-                            delegate: TextButton {
-                                required property var modelData
-                                required property int index
-
-                                compact: true
-                                primary: index === 0
-                                text: modelData.text
-                                onClicked: panel.runAction(modelData.id)
-                            }
-                        }
-
-                        TextButton {
-                            visible: panel.curCode !== ""
-                            compact: true
-                            primary: panel.curActions.length === 0
-                            glyph: Icons.copy
-                            text: "Copy " + panel.curCode
-                            onClicked: panel.copyEntry(panel.cur, false)
-                        }
-
-                        TextButton {
-                            visible: panel.curLink !== ""
-                            compact: true
-                            glyph: Icons.openExternal
-                            text: "Open link"
-                            onClicked: panel.openLink(panel.cur)
-                        }
-
-                        TextButton {
-                            compact: true
-                            glyph: Icons.copy
-                            text: "Copy text"
-                            onClicked: panel.copyEntry(panel.cur, true)
-                        }
-
-                        TextButton {
-                            compact: true
-                            glyph: Icons.clock
-                            text: panel.curSnoozed ? "Bring back" : "10 min"
-                            onClicked: panel.snoozeTargets(10)
-                        }
-
-                        TextButton {
-                            visible: !panel.curSnoozed
-                            compact: true
-                            text: "1 hour"
-                            onClicked: panel.snoozeTargets(60)
-                        }
-
-                        TextButton {
-                            visible: !panel.curSnoozed
-                            compact: true
-                            text: "Until 8:00"
-                            onClicked: panel.snoozeMorning()
-                        }
-
-                        TextButton {
-                            compact: true
-                            danger: true
-                            glyph: Icons.close
-                            text: panel.tickedCount > 1 ? "Dismiss " + panel.tickedCount : "Dismiss"
-                            onClicked: panel.dismissTargets()
-                        }
-                    }
-                }
-
-                // ---- The keys ----------------------------------------------------
-                Item {
-                    id: help
-
-                    anchors.fill: parent
-                    visible: panel.showHelp
-
-                    Grid {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        columns: 2
-                        columnSpacing: 36
-                        rowSpacing: 8
-                        flow: Grid.TopToBottom
-                        rows: Math.ceil(panel.keyHelp.length / 2)
-
-                        Repeater {
-                            model: panel.keyHelp
-
-                            delegate: Item {
-                                required property var modelData
-
-                                width: (help.width - 36) / 2 - 4
-                                height: 22
-
-                                Row {
-                                    spacing: 3
-                                    width: 90
-
-                                    Repeater {
-                                        model: modelData.k
-
-                                        delegate: KeyCap {
-                                            required property string modelData
-
-                                            label: modelData
-                                        }
-                                    }
-                                }
-
-                                Txt {
-                                    x: 94
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - 94
-                                    text: modelData.d
-                                    color: Colors.foreground
-                                    opacity: 0.8
-                                    font.pixelSize: Style.fontSm
-                                    elide: Text.ElideRight
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ---- Search, and what the keys do right now --------------------------
-            Item {
-                width: parent.width
-                height: panel.footH
-
-                SearchField {
-                    id: searchField
-
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.round(parent.width * 0.5)
-                    placeholder: "Search  ( / )"
-                    fontSize: Style.fontMd
-                    badge: panel.query.trim() !== "" ? String(panel.entryRows.length) : ""
-                    onTextChanged: panel.query = text
-                    onAccepted: panel.leaveInput()
-                    Keys.onEscapePressed: {
-                        if (text !== "")
-                            text = "";
-                        panel.leaveInput();
-                    }
-                    Keys.onDownPressed: {
-                        panel.moveCursor(1);
-                        panel.leaveInput();
-                    }
-                    Keys.onUpPressed: {
-                        panel.moveCursor(-1);
-                        panel.leaveInput();
-                    }
-                }
-
-                Txt {
-                    anchors.left: searchField.right
-                    anchors.leftMargin: 14
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    horizontalAlignment: Text.AlignRight
-                    text: panel.tickedCount > 0 ? panel.tickedCount + " ticked  \u00b7  x dismisses them  \u00b7  z snoozes  \u00b7  Esc unticks" : "x dismiss  \u00b7  c copy  \u00b7  z snooze  \u00b7  d silent  \u00b7  ? keys"
-                    color: Colors.muted
-                    opacity: 0.8
-                    font.pixelSize: Style.fontSm
-                    elide: Text.ElideLeft
                 }
             }
         }
     }
 
-    // ---- Feedback, above the card -------------------------------------------
+    // ---- What the keys do right now ---------------------------------------------------
+    Item {
+        id: foot
+
+        x: panel.colX
+        y: panel.height - panel.edge - panel.footH
+        width: panel.cardW - 38
+        height: panel.footH
+        opacity: panel.reveal
+
+        // The tip for what the pointer is over, or what is ticked
+        Txt {
+            anchors.left: parent.left
+            anchors.right: more.left
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            visible: panel.tip !== "" || panel.tickedCount > 0
+            horizontalAlignment: Text.AlignRight
+            text: panel.tip !== "" ? panel.tip : panel.tickedCount + " ticked  \u00b7  x dismisses them  \u00b7  z snoozes  \u00b7  Esc unticks"
+            color: Colors.muted
+            font.pixelSize: Style.fontSm
+            elide: Text.ElideLeft
+        }
+
+        Row {
+            id: more
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+
+            KeyCap {
+                anchors.verticalCenter: parent.verticalCenter
+                label: "?"
+            }
+
+            Txt {
+                anchors.verticalCenter: parent.verticalCenter
+                text: panel.showHelp ? "back" : "keys"
+                color: Colors.muted
+                font.pixelSize: Style.fontSm
+            }
+
+            HoverHandler {
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                onTapped: panel.showHelp = !panel.showHelp
+            }
+        }
+    }
+
+    // ---- Feedback ---------------------------------------------------------------------
     Rectangle {
-        anchors.horizontalCenter: card.horizontalCenter
-        anchors.bottom: card.top
-        anchors.bottomMargin: 10
-        width: Math.min(panel.cardW, toastText.implicitWidth + 32)
+        anchors.horizontalCenter: foot.horizontalCenter
+        anchors.bottom: foot.top
+        anchors.bottomMargin: 8
+        width: Math.min(panel.cardW - 60, toastText.implicitWidth + 32)
         height: 30
         radius: 15
         color: Style.card
@@ -1322,7 +1262,7 @@ PanelWindow {
             id: toastText
 
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, panel.cardW - 40)
+            width: Math.min(implicitWidth, panel.cardW - 92)
             text: panel.note
             color: panel.noteIsError ? Colors.critical : Colors.foreground
             font.pixelSize: Style.fontMd
