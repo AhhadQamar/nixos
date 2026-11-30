@@ -7,7 +7,6 @@
 
   home.packages = with pkgs; [
     python3
-    vesktop
     playerctl
     github-copilot-cli
     unstable.bombsquad
