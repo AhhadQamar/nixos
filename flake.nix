@@ -16,10 +16,6 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    windscribe = {
-      url = "github:ParkerrDev/nixpkgs-windscribe";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     quickshell-configs = {
       url = "github:ahhadqamar/quickshell-configs";
       inputs.nixpkgs.follows = "nixpkgs"; # harmless: the flake only uses it for its devShell
@@ -28,6 +24,7 @@
     # (wayland-protocols >= 1.49, our 26.05 has 1.48). The `cachix` branch is
     # always a commit CI has built, so it comes from the Noctalia cache.
     luciole.url = "github:noctalia-dev/luciole/cachix";
+    concord.url = "github:chojs23/concord";
   };
   outputs = {
     nixpkgs,
@@ -35,7 +32,6 @@
     home-manager,
     agenix,
     nix-index-database,
-    windscribe,
     ...
   } @ inputs: let
     system = "x86_64-linux";
@@ -82,7 +78,6 @@
         agenix.nixosModules.default
         nix-index-database.nixosModules.nix-index
         home-manager.nixosModules.home-manager
-        windscribe.nixosModules.windscribe
         {
           nixpkgs.overlays = [
             (_final: _prev: {

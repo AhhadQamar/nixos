@@ -8,6 +8,7 @@
   home.packages = with pkgs; [
     python3
     playerctl
+    discord
     github-copilot-cli
     unstable.bombsquad
   ];
