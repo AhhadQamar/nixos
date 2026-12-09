@@ -47,6 +47,15 @@ bindkey '^[[3;5~' kill-word             # Ctrl+Delete
 bindkey '^[[A'    history-search-backward   # Up: history matching what you typed
 bindkey '^[[B'    history-search-forward    # Down
 
+# ─── FZF ─────────────────────────────────────────────────────────
+export FZF_DEFAULT_COMMAND="rg --files --hidden --follow --glob '!.git'"
+export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"      # Ctrl-T uses the same file list
+export FZF_DEFAULT_OPTS="--height 40% --layout=reverse --border=rounded --info=inline \
+  --preview-window=right:55%:wrap \
+  --bind=ctrl-d:half-page-down,ctrl-u:half-page-up"
+
+source <(fzf --zsh)    # Ctrl-R history, Ctrl-T files, Alt-C directories
+
 # ─── PLUGINS (the order matters) ─────────────────────────────────
 # 1. fzf-tab: must come after compinit
 source "$ZSH_PLUGIN_FZF_TAB/fzf-tab.plugin.zsh"
