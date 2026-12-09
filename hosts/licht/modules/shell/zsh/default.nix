@@ -1,59 +1,20 @@
 {
+  config,
   pkgs,
-  lib,
   ...
 }: {
   programs.zsh = {
     enable = true;
+    enableCompletion = false; #  zshrc runs compinit itself
 
-    autosuggestion = {
-      enable = true;
-      strategy = ["history" "completion"];
-    };
+    initContent = ''
+      # Nix knows where the plugins live in the store; hand the paths to the zshrc
+      ZSH_PLUGIN_FZF_TAB="${pkgs.zsh-fzf-tab}/share/fzf-tab"
+      ZSH_PLUGIN_AUTOSUGGEST="${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions"
+      ZSH_PLUGIN_HIGHLIGHT="${pkgs.zsh-syntax-highlighting}/share/zsh-syntax-highlighting"
+      ZSH_COMPLETIONS="${pkgs.zsh-completions}/share/zsh/site-functions"
 
-    syntaxHighlighting = {
-      enable = true;
-      highlighters = ["main" "brackets" "pattern" "cursor"];
-      styles = {
-        command = "fg=cyan,bold";
-        alias = "fg=cyan,bold";
-        builtin = "fg=cyan,bold";
-        function = "fg=cyan,bold";
-        unknown-token = "fg=red,bold";
-        single-quoted-argument = "fg=yellow";
-        double-quoted-argument = "fg=yellow";
-        path = "fg=green";
-        comment = "fg=8";
-        option = "fg=magenta";
-      };
-    };
-
-    plugins = [
-      {
-        name = "fzf-tab";
-        src = "${pkgs.zsh-fzf-tab}/share/fzf-tab";
-      }
-    ];
-
-    completionInit = ''
-      setopt EXTENDED_GLOB
-      autoload -Uz compinit
-      zcompdump="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
-      mkdir -p "''${zcompdump:h}"
-      if [[ -n ''${zcompdump}(#qN.mh+24) ]]; then
-        compinit -d "$zcompdump"
-      else
-        compinit -C -d "$zcompdump"
-      fi
-      { zcompile "$zcompdump" } &!
+      source "${config.home.homeDirectory}/nixos/hosts/licht/modules/shell/zsh/config/zshrc"
     '';
-
-    initContent = lib.mkMerge [
-      # Must land before completionInit so compinit picks it up.
-      (lib.mkOrder 500 ''
-        fpath+=("${pkgs.zsh-completions}/share/zsh/site-functions")
-      '')
-      (lib.mkOrder 1000 (builtins.readFile ./config/.zshrc))
-    ];
   };
 }

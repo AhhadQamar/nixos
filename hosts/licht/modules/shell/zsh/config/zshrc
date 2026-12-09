@@ -1,0 +1,99 @@
+# ─── HISTORY ─────────────────────────────────────────────────────
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt HIST_IGNORE_DUPS     # don't record a command twice in a row
+setopt HIST_IGNORE_SPACE    # commands starting with a space aren't saved
+setopt SHARE_HISTORY        # all open shells share one history
+setopt HIST_VERIFY          # !! expands into the line so you can check it first
+
+# ─── SHELL OPTIONS ───────────────────────────────────────────────
+setopt AUTO_CD              # typing a folder name cd's into it
+setopt INTERACTIVE_COMMENTS # allow # comments on the command line
+setopt NO_BEEP
+
+# ─── COMPLETION ──────────────────────────────────────────────────
+fpath+=("$ZSH_COMPLETIONS")        # extra completions from zsh-completions
+autoload -Uz compinit
+
+# Rebuild the completion cache once a day, otherwise reuse it (fast startup).
+# The anonymous function () { ... } keeps extended_glob switched on only here.
+() {
+  setopt local_options extended_glob
+  local dump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
+  mkdir -p "${dump:h}"
+  if [[ -n $dump(#qN.mh+24) ]]; then
+    compinit -d "$dump"
+    touch "$dump"
+  else
+    compinit -C -d "$dump"
+  fi
+}
+
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'   # case-insensitive
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+zstyle ':completion:*' menu no                           # fzf-tab draws the menu
+
+zstyle ':fzf-tab:complete:cd:*' fzf-preview \
+  'eza --tree --level=2 --color=always $realpath 2>/dev/null || ls $realpath'
+zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview \
+  'eza --tree --level=2 --color=always $realpath 2>/dev/null || ls $realpath'
+
+# ─── KEY BINDINGS ────────────────────────────────────────────────
+bindkey -e                              # emacs-style line editing
+bindkey '^[[1;5D' backward-word         # Ctrl+Left
+bindkey '^[[1;5C' forward-word          # Ctrl+Right
+bindkey '^H'      backward-kill-word    # Ctrl+Backspace
+bindkey '^[[3;5~' kill-word             # Ctrl+Delete
+bindkey '^[[A'    history-search-backward   # Up: history matching what you typed
+bindkey '^[[B'    history-search-forward    # Down
+
+# ─── PLUGINS (the order matters) ─────────────────────────────────
+# 1. fzf-tab: must come after compinit
+source "$ZSH_PLUGIN_FZF_TAB/fzf-tab.plugin.zsh"
+
+# 2. autosuggestions
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+source "$ZSH_PLUGIN_AUTOSUGGEST/zsh-autosuggestions.zsh"
+bindkey '^ ' autosuggest-accept         # Ctrl+Space accepts the suggestion
+
+# 3. syntax highlighting: always last, it wraps every widget defined so far
+ZSH_HIGHLIGHT_HIGHLIGHTERS=(main brackets)
+typeset -A ZSH_HIGHLIGHT_STYLES
+ZSH_HIGHLIGHT_STYLES[command]='fg=cyan,bold'
+ZSH_HIGHLIGHT_STYLES[alias]='fg=cyan,bold'
+ZSH_HIGHLIGHT_STYLES[builtin]='fg=cyan,bold'
+ZSH_HIGHLIGHT_STYLES[function]='fg=cyan,bold'
+ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=red,bold'
+ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=yellow'
+ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=yellow'
+ZSH_HIGHLIGHT_STYLES[path]='fg=green'
+ZSH_HIGHLIGHT_STYLES[comment]='fg=8'
+ZSH_HIGHLIGHT_STYLES[option]='fg=magenta'
+source "$ZSH_PLUGIN_HIGHLIGHT/zsh-syntax-highlighting.zsh"
+
+# ─── PROMPT & TOOLS ──────────────────────────────────────────────
+eval "$(starship init zsh)"
+eval "$(zoxide init --cmd cd zsh)"      # cd becomes smart: cd proj jumps to ~/…/proj
+
+# ─── MAN PAGE COLORS ─────────────────────────────────────────────
+export LESS_TERMCAP_mb=$'\e[1;32m'
+export LESS_TERMCAP_md=$'\e[1;32m'
+export LESS_TERMCAP_me=$'\e[0m'
+export LESS_TERMCAP_se=$'\e[0m'
+export LESS_TERMCAP_so=$'\e[01;33m'
+export LESS_TERMCAP_ue=$'\e[0m'
+export LESS_TERMCAP_us=$'\e[1;4;31m'
+
+# ─── ENV  ─────────────────────────────────────────────────────────
+export DIRENV_LOG_FORMAT=      # silence direnv's "loading / export +..." messages
+
+# ─── OTHER FILES ────────────────────────────────────────────────
+# ${${(%):-%x}:A:h} = the folder this very file lives in
+ZSH_CONFIG_DIR="${${(%):-%x}:A:h}"
+source "$ZSH_CONFIG_DIR/aliases.zsh"
+source "$ZSH_CONFIG_DIR/functions.zsh"
+
+# Machine-specific or secret config, not tracked in the repo
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
