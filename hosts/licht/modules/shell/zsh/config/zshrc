@@ -43,7 +43,6 @@ zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview \
 bindkey -e                              # emacs-style line editing
 bindkey '^[[1;5D' backward-word         # Ctrl+Left
 bindkey '^[[1;5C' forward-word          # Ctrl+Right
-bindkey '^H'      backward-kill-word    # Ctrl+Backspace
 bindkey '^[[3;5~' kill-word             # Ctrl+Delete
 bindkey '^[[A'    history-search-backward   # Up: history matching what you typed
 bindkey '^[[B'    history-search-forward    # Down

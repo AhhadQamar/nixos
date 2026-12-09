@@ -1,29 +1,21 @@
-{pkgs, ...}: {
-  programs.tmux = {
-    enable = true;
-    keyMode = "vi";
-    mouse = true;
-    baseIndex = 1;
-    escapeTime = 10;
-    historyLimit = 10000;
-    terminal = "tmux-256color";
-    extraConfig = builtins.readFile ./config/tmux.conf;
-    plugins = with pkgs.tmuxPlugins; [
-      vim-tmux-navigator
-      tmux-thumbs
-      {
-        plugin = resurrect;
-        extraConfig = ''
-          set -g @resurrect-strategy-nvim 'session'
-        '';
-      }
-      {
-        plugin = continuum;
-        extraConfig = ''
-          set -g @continuum-restore 'on'
-          set -g @continuum-save-interval '15'
-        '';
-      }
-    ];
-  };
+{
+  config,
+  pkgs,
+  ...
+}: let
+  p = pkgs.tmuxPlugins;
+in {
+  home.packages = [pkgs.tmux];
+
+  xdg.configFile."tmux/tmux.conf".source =
+    config.lib.file.mkOutOfStoreSymlink
+    "${config.home.homeDirectory}/nixos/hosts/licht/modules/shell/tmux/config/tmux.conf";
+
+  # Plugin paths: only Nix knows them, so Nix writes this small file
+  xdg.configFile."tmux/plugins.conf".text = ''
+    run-shell ${p.vim-tmux-navigator.rtp}
+    run-shell ${p.tmux-thumbs.rtp}
+    run-shell ${p.resurrect.rtp}
+    run-shell ${p.continuum.rtp}
+  '';
 }
