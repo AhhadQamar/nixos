@@ -1,0 +1,30 @@
+# Matugen config. Templates are added here one by one as each app is migrated.
+# Output goes to ~/.cache/matugen/ (the old pywal files stay in ~/.cache/wal/).
+
+# Matugen has no ANSI palette, so these are seeds for red/green/yellow/...
+# With blend = true they are harmonized toward the wallpaper's hue while still
+# reading as red/green/etc. Use as {{colors.green.default.hex}}.
+# The first two are the values Colors.qml already hardcodes for critical/success.
+[config.custom_colors]
+red     = { color = "#e06c75", blend = true }
+green   = { color = "#98c379", blend = true }
+yellow  = { color = "#e5c07b", blend = true }
+blue    = { color = "#61afef", blend = true }
+magenta = { color = "#c678dd", blend = true }
+cyan    = { color = "#56b6c2", blend = true }
+
+# Quickshell palette (and the greeter's). Colors.qml reads it through the
+# MatugenColors.qml link that the quickshell module creates.
+[templates.quickshell]
+input_path  = "~/.config/matugen/templates/quickshell.qml"
+output_path = "~/.cache/matugen/MatugenColors.qml"
+
+# One-line accent file. Used later by recolor-icons.
+[templates.accent]
+input_path  = "~/.config/matugen/templates/accent"
+output_path = "~/.cache/matugen/accent"
+
+# Throwaway: lets you check the roles and custom colours. Removed at the end.
+[templates.palette-test]
+input_path  = "~/.config/matugen/templates/palette-test.txt"
+output_path = "~/.cache/matugen/palette-test.txt"
