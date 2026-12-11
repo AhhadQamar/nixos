@@ -1,0 +1,74 @@
+# Matugen config. Every colour in the desktop comes from here.
+# Output goes to ~/.cache/matugen/, except the two files that an app insists
+# on finding elsewhere (Luciole's colors.toml, Pywalfox's colors.json).
+
+# Matugen has no ANSI palette, so these are seeds for red/green/yellow/...
+# With blend = true they are harmonized toward the wallpaper's hue while still
+# reading as red/green/etc. Use as {{colors.green.default.hex}}.
+# The first two are the values Colors.qml already hardcodes for critical/success.
+[config.custom_colors]
+red     = { color = "#e06c75", blend = true }
+green   = { color = "#98c379", blend = true }
+yellow  = { color = "#e5c07b", blend = true }
+blue    = { color = "#61afef", blend = true }
+magenta = { color = "#c678dd", blend = true }
+cyan    = { color = "#56b6c2", blend = true }
+
+# Quickshell palette (and the greeter's). Colors.qml reads it through the
+# MatugenColors.qml link that the quickshell module creates.
+[templates.quickshell]
+input_path  = "~/.config/matugen/templates/quickshell.qml"
+output_path = "~/.cache/matugen/MatugenColors.qml"
+
+# Hyprland window borders. `hyprctl reload` makes a manual run take effect;
+# the wallpaper switcher reloads too.
+[templates.hyprland]
+input_path  = "~/.config/matugen/templates/colors-hyprland.lua"
+output_path = "~/.cache/matugen/colors-hyprland.lua"
+post_hook   = "hyprctl reload"
+
+# Kitty: SIGUSR1 makes every running kitty re-read its config, which
+# includes this file.
+[templates.kitty]
+input_path  = "~/.config/matugen/templates/colors-kitty.conf"
+output_path = "~/.cache/matugen/colors-kitty.conf"
+post_hook   = "pkill -USR1 kitty"
+
+# tmux: re-source into the running server, if there is one.
+[templates.tmux]
+input_path  = "~/.config/matugen/templates/colors-tmux.conf"
+output_path = "~/.cache/matugen/colors-tmux.conf"
+post_hook   = "sh -c 'tmux source-file ~/.cache/matugen/colors-tmux.conf 2>/dev/null || true'"
+
+# GTK 3 and 4: imported from gtk.css (see theme/default.nix). Running apps
+# keep their colours until they are reopened.
+[templates.gtk3]
+input_path  = "~/.config/matugen/templates/colors-gtk3.css"
+output_path = "~/.cache/matugen/colors-gtk3.css"
+
+[templates.gtk4]
+input_path  = "~/.config/matugen/templates/colors-gtk4.css"
+output_path = "~/.cache/matugen/colors-gtk4.css"
+
+# Obsidian: linked into the vault's snippets folder (programs/obsidian).
+[templates.obsidian]
+input_path  = "~/.config/matugen/templates/obsidian.css"
+output_path = "~/.cache/matugen/obsidian-matugen.css"
+
+# Luciole: written straight into its config folder, because it watches that
+# folder and reloads the colours live. A link into ~/.cache would not trigger it.
+[templates.luciole]
+input_path  = "~/.config/matugen/templates/luciole.toml"
+output_path = "~/.config/luciole/colors.toml"
+
+# Pywalfox reads ~/.cache/wal/colors.json and nowhere else; the path is fixed
+# in the extension's native helper, so this one file stays under "wal".
+[templates.pywalfox]
+input_path  = "~/.config/matugen/templates/pywalfox-colors.json"
+output_path = "~/.cache/wal/colors.json"
+post_hook   = "sh -c 'pywalfox update 2>/dev/null || true'"
+
+# One-line accent file, read by recolor-icons.
+[templates.accent]
+input_path  = "~/.config/matugen/templates/accent"
+output_path = "~/.cache/matugen/accent"

@@ -44,8 +44,8 @@
       fi
     fi
   '';
-  home.activation.ensureWalHyprFiles = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    mkdir -p "$HOME/.cache/wal"
-    [ -f "$HOME/.cache/wal/colors-hyprland.lua" ] || touch "$HOME/.cache/wal/colors-hyprland.lua"
+  home.activation.ensureMatugenHyprFiles = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    mkdir -p "$HOME/.cache/matugen"
+    [ -f "$HOME/.cache/matugen/colors-hyprland.lua" ] || touch "$HOME/.cache/matugen/colors-hyprland.lua"
   '';
 }

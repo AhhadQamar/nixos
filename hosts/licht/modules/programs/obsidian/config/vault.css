@@ -1,5 +1,5 @@
 /* vault.css: the "premium" layer.
-   Rule: one accent, everything else neutral. Colors come from obsidian-pywal.css,
+   Rule: one accent, everything else neutral. Colors come from obsidian-matugen.css,
    so the whole vault still follows your wallpaper. This file only does shape,
    spacing, type and motion. Disable this snippet to get the plain look back. */
 
@@ -65,7 +65,7 @@ body {
 .markdown-rendered p, .markdown-rendered li { text-wrap: pretty; }
 body { -webkit-font-smoothing: antialiased; }
 
-/* pywal paints reading-view headings yellow/green with !important; calm them down */
+/* the palette paints reading-view headings yellow/green with !important; calm them down */
 body.theme-dark .markdown-rendered :is(h1, h2),
 body.theme-light .markdown-rendered :is(h1, h2) { color: var(--text-normal) !important; }
 body.theme-dark .markdown-rendered :is(h3, h4, h5, h6),
@@ -90,7 +90,7 @@ body {
 
 hr { border-color: var(--hairline); }
 
-/* tags become quiet pills (pywal makes them solid yellow) */
+/* tags become quiet pills (the palette makes them solid) */
 body.theme-dark, body.theme-light {
   --tag-background: var(--accent-soft) !important;
   --tag-background-hover: color-mix(in srgb, var(--interactive-accent) 24%, transparent) !important;

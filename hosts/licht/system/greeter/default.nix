@@ -68,7 +68,7 @@
   );
 
   # Used when the greeter may not read your palette (see the ACLs below)
-  fallbackColors = "${inputs.quickshell-configs}/WalColors.fallback.qml";
+  fallbackColors = "${inputs.quickshell-configs}/MatugenColors.fallback.qml";
 
   # Starts Hyprland directly (no UWSM); the greeter hands it to greetd.
   # start-hyprland is the wrapper Hyprland itself recommends. systemd-cat sends
@@ -84,11 +84,11 @@
     set -u
     dir=$(${pkgs.coreutils}/bin/mktemp -d)
     ${pkgs.coreutils}/bin/ln -s ${greeterConfig}/* "$dir"/
-    palette=${home}/.cache/wal/colors.qml
+    palette=${home}/.cache/matugen/MatugenColors.qml
     if [ -r "$palette" ]; then
-      ${pkgs.coreutils}/bin/ln -s "$palette" "$dir/WalColors.qml"
+      ${pkgs.coreutils}/bin/ln -s "$palette" "$dir/MatugenColors.qml"
     else
-      ${pkgs.coreutils}/bin/ln -s ${fallbackColors} "$dir/WalColors.qml"
+      ${pkgs.coreutils}/bin/ln -s ${fallbackColors} "$dir/MatugenColors.qml"
     fi
     # Qt draws its own title bar and corners on a window when the compositor
     # does not: cage has none, so tell Qt not to
@@ -138,7 +138,7 @@ in {
     ]
     ++ map (d: "a+ ${d} - - - - u:greeter:--x") [
       "${home}/.cache"
-      "${home}/.cache/wal"
+      "${home}/.cache/matugen"
       "${home}/Pictures"
       "${home}/Pictures/Wallpapers"
     ];
