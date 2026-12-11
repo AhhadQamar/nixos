@@ -68,12 +68,7 @@ input_path  = "~/.config/matugen/templates/pywalfox-colors.json"
 output_path = "~/.cache/wal/colors.json"
 post_hook   = "sh -c 'pywalfox update 2>/dev/null || true'"
 
-# One-line accent file. Used later by recolor-icons.
+# One-line accent file, read by recolor-icons.
 [templates.accent]
 input_path  = "~/.config/matugen/templates/accent"
 output_path = "~/.cache/matugen/accent"
-
-# Throwaway: lets you check the roles and custom colours. Removed at the end.
-[templates.palette-test]
-input_path  = "~/.config/matugen/templates/palette-test.txt"
-output_path = "~/.cache/matugen/palette-test.txt"

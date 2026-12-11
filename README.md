@@ -1,6 +1,6 @@
 # nixos
 
-NixOS flake for my laptop, **`licht`**: Hyprland desktop, a custom Quickshell shell, Pywal theming, Home Manager, and `agenix` secrets. Everything is declarative and rebuilds with one command.
+NixOS flake for my laptop, **`licht`**: Hyprland desktop, a custom Quickshell shell, matugen theming, Home Manager, and `agenix` secrets. Everything is declarative and rebuilds with one command.
 
 |                       |                                                                                                                                                                                                                    |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -128,7 +128,7 @@ Log out and back in once so `NH_FLAKE` is set, then:
 u
 ```
 
-**9. Pick a wallpaper** so the theme has colours: press `Super+W`, or run `wal -i <image>`.
+**9. Pick a wallpaper** so the theme has colours: press `Super+W`, or run `matugen image <image> -m dark --source-color-index 0`.
 
 ### Not the original hardware or user?
 
@@ -237,7 +237,7 @@ Workspaces are per-monitor blocks of 10: the first monitor owns 1..10, the secon
 
 After any edit: `ut` to test, `u` to keep it.
 
-**Theming:** colours come from Pywal. Changing the wallpaper (`Super+W`) regenerates the palette and updates Quickshell, Hyprland, GTK 3/4, kitty, tmux, Obsidian and the browsers (Pywalfox). Papirus folder icons are recoloured to the same accent by `recolor-icons`.
+**Theming:** colours come from matugen (Material You). Changing the wallpaper (`Super+W`) regenerates the palette and updates Quickshell, Hyprland, GTK 3/4, kitty, tmux, Obsidian and the browsers (Pywalfox). Papirus folder icons are recoloured to the same accent by `recolor-icons`.
 
 ### Working on the Quickshell config
 
@@ -324,7 +324,7 @@ Commit and push the changed `.age` files.
 | `sudo nixos-rebuild` can't find a config      | It defaults to `/etc/nixos`. Use `u`/`ut`/`ub`, or pass `--flake ~/nixos#licht`                                                                  |
 | `u` stops at the gitleaks step                | It found something that looks like a secret. Remove it from the staged files, then rerun                                                         |
 | Build can't see a new file                    | Flakes ignore untracked files. `u` stages for you; with plain commands run `git add -A` first                                                    |
-| Bar is blank or uncoloured after install      | Run `wal -i <image>` or press `Super+W` and pick a wallpaper                                                                                     |
+| Bar is blank or uncoloured after install      | Run `matugen image <image>` or press `Super+W` and pick a wallpaper                                                                                     |
 | Cannot log in after a fresh install           | The `licht` password was never set. Boot the installer, mount the system at `/mnt`, run `nixos-enter --root /mnt -c 'passwd licht'`, then reboot |
 | Secrets or aria2 fail after first boot        | The age key is missing or wrong at `/var/lib/agenix/key.txt`                                                                                     |
 | `git push` fails after install                | Remote is still HTTPS. Run the `remote set-url` command from [Install](#fresh-machine) step 8                                                    |
@@ -350,7 +350,7 @@ hosts/licht/
   home.nix           Home Manager entry and user packages
   system/            boot, nix, networking, hardware, desktop, greeter, updater, windscribe
   modules/
-    desktop/         hypr, pywal, theme, cava
+    desktop/         hypr, matugen, theme, cava
     shell/           zsh, starship, fzf, cli-tools, tmux, git, fetch, screentime
     programs/        aerc, aria2, librewolf, kitty, mpv, nvim, vscodium, yt-dlp
 ```
@@ -360,6 +360,6 @@ The Quickshell config is no longer in this repo. It comes from the `quickshell-c
 **Notes**
 
 - `mpv` and `nvim` configs are symlinked straight into the repo, so edits there apply without a rebuild.
-- `WalColors.qml` inside the Quickshell config is generated at activation. In the quickshell-configs repo it is git-ignored.
-- GTK 4 / libadwaita ignores theme names, so theming works by overriding named CSS variables in a Pywal template.
+- `MatugenColors.qml` inside the Quickshell config is a link to the palette matugen generates, created at activation. In the quickshell-configs repo it is git-ignored.
+- GTK 4 / libadwaita ignores theme names, so theming works by overriding named CSS variables in a matugen template.
 - No licence file is present.
