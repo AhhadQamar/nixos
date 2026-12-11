@@ -4,7 +4,7 @@
   lib,
   ...
 }: let
-  walCacheDir = "${config.home.homeDirectory}/.cache/wal";
+  matugenCacheDir = "${config.home.homeDirectory}/.cache/matugen";
 
   # Recolors the Papirus folder icons to match the wallpaper accent.
   # The logic is in recolor-icons.sh next to this file; shellcheck runs on it
@@ -18,10 +18,10 @@
     '';
   };
 in {
-  # `recolor-icons` is the command to run by hand after `wal -i`.
+  # `recolor-icons` is the command to run by hand after changing the wallpaper.
   home.packages = [recolorIcons pkgs.papirus-folders];
 
-  # Dark base theme (structure/chrome), colors get overridden by pywal below
+  # Dark base theme (structure/chrome), colors get overridden by matugen below
   gtk = {
     enable = true;
 
@@ -51,9 +51,9 @@ in {
       extraConfig = {
         gtk-application-prefer-dark-theme = 1;
       };
-      # Pulls in whatever `wal -i` last generated
+      # Pulls in whatever matugen last generated
       extraCss = ''
-        @import url("file://${walCacheDir}/colors-gtk3.css");
+        @import url("file://${matugenCacheDir}/colors-gtk3.css");
       '';
     };
 
@@ -62,7 +62,7 @@ in {
         gtk-application-prefer-dark-theme = 1;
       };
       extraCss = ''
-        @import url("file://${walCacheDir}/colors-gtk4.css");
+        @import url("file://${matugenCacheDir}/colors-gtk4.css");
       '';
     };
   };
@@ -85,12 +85,12 @@ in {
     };
   };
 
-  # Make sure the imported files exist before the first `wal -i` run,
+  # Make sure the imported files exist before the first matugen run,
   # otherwise GTK apps will refuse to load gtk.css at all.
-  home.activation.ensureWalGtkCss = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    mkdir -p "${walCacheDir}"
-    [ -f "${walCacheDir}/colors-gtk3.css" ] || touch "${walCacheDir}/colors-gtk3.css"
-    [ -f "${walCacheDir}/colors-gtk4.css" ] || touch "${walCacheDir}/colors-gtk4.css"
+  home.activation.ensureMatugenGtkCss = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    mkdir -p "${matugenCacheDir}"
+    [ -f "${matugenCacheDir}/colors-gtk3.css" ] || touch "${matugenCacheDir}/colors-gtk3.css"
+    [ -f "${matugenCacheDir}/colors-gtk4.css" ] || touch "${matugenCacheDir}/colors-gtk4.css"
   '';
 
   # Keep the Papirus folder colour in sync with the wallpaper on every switch.

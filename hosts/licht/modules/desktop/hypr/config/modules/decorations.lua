@@ -8,12 +8,12 @@
 -- only the focused one carries colour and a deeper shadow, everything else
 -- recedes a little. Nothing here moves or glows on its own.
 
--- Pulls in whatever `wal -i` last generated. If it hasn't run yet
+-- Pulls in whatever matugen last generated. If it hasn't run yet
 -- (empty/missing file), we skip setting col.* and Hyprland just
 -- uses its own built-in default border colors.
-local walColorsPath = os.getenv("HOME") .. "/.cache/wal/colors-hyprland.lua"
-local ok, walColors = pcall(dofile, walColorsPath)
-local hasWalColors = ok and type(walColors) == "table" and walColors.active_border and walColors.inactive_border
+local colorsPath = os.getenv("HOME") .. "/.cache/matugen/colors-hyprland.lua"
+local ok, colors = pcall(dofile, colorsPath)
+local hasColors = ok and type(colors) == "table" and colors.active_border and colors.inactive_border
 
 -- Same colour at a given alpha ("rgb(a1b2c3)" -> "rgba(a1b2c340)"). If the
 -- string is in some other shape it is returned untouched.
@@ -42,13 +42,13 @@ local generalConfig = {
 	allow_tearing = false,
 }
 
-if hasWalColors then
+if hasColors then
 	generalConfig.col = {
 		-- Focus is the one place colour is used on a window: a solid accent.
-		active_border = walColors.active_border,
-		-- Unfocused borders are the same wal colour at ~25% so the tiling grid
+		active_border = colors.active_border,
+		-- Unfocused borders are the same colour at ~25% so the tiling grid
 		-- stays readable without a second loud colour.
-		inactive_border = withAlpha(walColors.inactive_border, "40"),
+		inactive_border = withAlpha(colors.inactive_border, "40"),
 	}
 end
 
@@ -162,7 +162,7 @@ hl.animation({ leaf = "windowsOut", enabled = true, speed = 2.4, bezier = "exit"
 -- next instead of snapping.
 
 hl.animation({ leaf = "border", enabled = true, speed = 6, bezier = "premium" })
--- Borders are a single wal colour, so a rotating gradient angle is wasted work.
+-- Borders are a single colour, so a rotating gradient angle is wasted work.
 hl.animation({ leaf = "borderangle", enabled = false, speed = 1, bezier = "premium" })
 
 -- ╭──────────────────────────────────────────────╮
