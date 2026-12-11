@@ -5,10 +5,10 @@ alias ....='cd ../../..'
 alias -- -='cd -'
 
 # ─── LISTING (eza) ───────────────────────────────────────────────
-alias ls='eza --color=always --group-directories-first --icons'
+alias ls='eza --color=always --group-directories-first --icons=always'
 alias ll='eza -la --color=always --group-directories-first --icons --git'
-alias la='eza -a --color=always --group-directories-first --icons'
-alias lt='eza --tree --level=2 --color=always --icons'
+alias la='eza -a --color=always --group-directories-first --icons=always'
+alias lt='eza --tree --level=2 --color=always --icons=always'
 alias llt='eza --tree --level=3 --color=always --icons -la'
 
 # ─── CORE COMMAND WRAPPERS ───────────────────────────────────────
