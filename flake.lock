@@ -202,11 +202,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796897922,
-        "narHash": "sha256-CaqyPQUUWNEirZFjmyRZNO4IJbO1aTFfg8d4JtKz/38=",
+        "lastModified": 1796965929,
+        "narHash": "sha256-mO2I0WcftO5BseltInIsqQtg3HFSLqSUdtg7gs05Pps=",
         "owner": "ahhadqamar",
         "repo": "quickshell-configs",
-        "rev": "b9a736f97a912eccdba7adc8e67f1e643a23b605",
+        "rev": "88d2e4b5d3bdeb34d44b6768384b18c696810c0f",
         "type": "github"
       },
       "original": {
