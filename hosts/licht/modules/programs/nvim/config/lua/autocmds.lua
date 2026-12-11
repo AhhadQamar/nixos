@@ -1,43 +1,34 @@
--- ~/.config/nvim/lua/autocmds.lua
+-- lua/autocmds.lua: "when X happens, do Y".
+--
+--   vim.api.nvim_create_autocmd(event, { group = ..., pattern = ..., callback = ... })
+--
+-- Events are things like FileType, BufWritePre, TextYankPost, ... (:help events).
+-- Every autocmd goes in a named group created with `clear = true`. Without
+-- that, re-sourcing the file would register each autocmd again and it would
+-- run twice.
 
--- QML filetype detection (for Quickshell)
-vim.filetype.add {
-  extension = { qml = "qml" },
-}
+local augroup = vim.api.nvim_create_augroup("user", { clear = true })
 
--- Jinja templates (Flask): treat as htmldjango so prettier is skipped
-vim.filetype.add {
+-- Flash the text you just yanked, so you can see what yy / yap really copied.
+vim.api.nvim_create_autocmd("TextYankPost", {
+  group = augroup,
+  desc = "Highlight yanked text",
+  callback = function()
+    vim.hl.on_yank()
+  end,
+})
+
+-- Filetype detection -----------------------------------------------------
+-- Neovim decides a file's "filetype" from its name. Everything else (syntax,
+-- indent, formatter, LSP) hangs off that. Here we teach it our Flask
+-- templates: any .html in a templates/ folder, plus .jinja/.j2 files, count
+-- as "htmldjango". The point: prettier mangles {% %} and {{ }}, so these get
+-- the djlint formatter instead (wired up in step 4).
+-- (.qml needs no entry: Neovim already detects it.)
+vim.filetype.add({
   extension = { jinja = "htmldjango", jinja2 = "htmldjango", j2 = "htmldjango" },
   pattern = {
     [".*/templates/.*%.html"] = "htmldjango",
     [".*%.html%.j2"] = "htmldjango",
   },
-}
-
--- QML indentation
-vim.api.nvim_create_autocmd("FileType", {
-  pattern = "qml",
-  callback = function()
-    vim.opt_local.tabstop = 4
-    vim.opt_local.shiftwidth = 4
-    vim.opt_local.expandtab = true
-  end,
-})
-
--- cssls: start on CSS files
-vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter" }, {
-  pattern = { "*.css", "*.scss", "*.less" },
-  callback = function()
-    vim.lsp.start {
-      name = "cssls",
-      cmd = { "vscode-css-language-server", "--stdio" },
-      filetypes = { "css", "scss", "less" },
-      root_dir = vim.fn.getcwd(),
-      settings = {
-        css = { validate = true, lint = { unknownAtRules = "ignore" } },
-        scss = { validate = true },
-        less = { validate = true },
-      },
-    }
-  end,
 })
