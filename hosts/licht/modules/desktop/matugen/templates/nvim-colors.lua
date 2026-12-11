@@ -1,0 +1,16 @@
+return {
+  bg        = "{{colors.surface.default.hex}}",
+  surface   = "{{colors.surface_container.default.hex}}",
+  border    = "{{colors.outline_variant.default.hex}}",
+  select    = "{{colors.primary_container.default.hex}}",
+  dim       = "{{colors.outline.default.hex}}",
+  fg        = "{{colors.on_surface.default.hex}}",
+  accent    = "{{colors.primary.default.hex}}",
+  on_accent = "{{colors.on_primary.default.hex}}",
+  red       = "{{colors.red.default.hex}}",
+  yellow    = "{{colors.yellow.default.hex}}",
+  green     = "{{colors.green.default.hex}}",
+  cyan      = "{{colors.cyan.default.hex}}",
+  blue      = "{{colors.blue.default.hex}}",
+  magenta   = "{{colors.magenta.default.hex}}",
+}
