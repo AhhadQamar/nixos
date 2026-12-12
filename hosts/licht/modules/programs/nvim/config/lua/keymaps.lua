@@ -1,25 +1,6 @@
--- lua/keymaps.lua: your shortcuts.
---
---   vim.keymap.set(mode, lhs, rhs, opts)
---
---   mode : "n" normal, "i" insert, "x" visual (only Visual, not Select mode:
---          use "x" for text-editing maps), "t" terminal. A table = several.
---   lhs  : the keys you press.   rhs : what happens (keys, a command, or a function).
---   opts : { desc = "..." } is shown by :map and by which-key later. Always give one.
---
--- Two traps worth knowing:
---  * Maps are NON-recursive by default: the rhs is not re-checked for other
---    mappings. That is what you want, EXCEPT when the rhs is a <Plug> mapping
---    or a built-in mapping like "gcc" (comment). Those need { remap = true }.
---  * A mapping that is the START of a longer one makes Neovim wait `timeoutlen`
---    ms for more keys. Don't define both <leader>d and <leader>dl.
---
--- Debug anything with :verbose nmap <leader>d  (shows what it does and where it was set).
-
 local map = vim.keymap.set
 
 -- Basics -----------------------------------------------------------------
-map("n", ";", ":", { desc = "Enter command mode (saves a Shift)" })
 map("i", "jk", "<Esc>", { desc = "Leave insert mode" })
 map("n", "<Esc>", "<cmd>nohlsearch<CR>", { desc = "Clear search highlight" })
 map({ "n", "i", "x" }, "<C-s>", "<cmd>w<CR>", { desc = "Save file" })
@@ -83,6 +64,11 @@ map(
 -- Toggle line numbers.
 map("n", "<leader>n", "<cmd>set number!<CR>", { desc = "Toggle line numbers" })
 map("n", "<leader>rn", "<cmd>set relativenumber!<CR>", { desc = "Toggle relative numbers" })
+
+-- UI toggles. The theme lives in lua/theme.lua.
+map("n", "<leader>ut", function()
+  require("theme").toggle_transparent()
+end, { desc = "Toggle transparent background" })
 
 -- "gcc" / "gc" are Neovim's built-in comment operators. Our key just calls
 -- them, which is why it needs remap = true.

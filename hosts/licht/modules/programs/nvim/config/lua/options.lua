@@ -41,8 +41,7 @@ o.splitright = true -- :vsplit opens to the right (reads more naturally)
 o.splitkeep = "screen" -- opening/closing a split doesn't scroll the text around
 o.laststatus = 3 -- ONE statusline for the whole screen, not one per window
 o.winborder = "rounded" -- rounded borders on floating windows (hover, etc.)
--- (showmode stays on for now. It's the "-- INSERT --" text. We turn it off in
--- step 2, once a statusline shows the mode instead.)
+o.showmode = false -- hide the "-- INSERT --" text: lua/statusline.lua shows the mode
 
 -- Feel -------------------------------------------------------------------
 o.mouse = "a" -- mouse works everywhere
